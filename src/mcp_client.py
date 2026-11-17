@@ -1,4 +1,6 @@
 import os
+import sys
+from pathlib import Path
 from dotenv import load_dotenv
 from langchain_mcp_adapters.client import MultiServerMCPClient
 from langchain_groq import ChatGroq
@@ -9,11 +11,20 @@ TAVILY_API_KEY = os.getenv("TAVILY_API_KEY")
 AVIATIONSTACK_API_KEY = os.getenv("AVIATIONSTACK_API_KEY")
 OPENWEATHER_API_KEY = os.getenv("OPENWEATHER_API_KEY")
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
+IGNAV_API_KEY = os.getenv("IGNAV_API_KEY")
 
 llm = ChatGroq(
     model = "openai/gpt-oss-20b",
     api_key= GROQ_API_KEY
 )
+
+# Dynamically resolve python executable from the active environment
+PYTHON_EXE = sys.executable
+BASE_DIR = Path(__file__).resolve().parent
+BIN_DIR = Path(sys.executable).resolve().parent
+FLI_MCP_BIN = str(BIN_DIR / ("fli-mcp.exe" if sys.platform == "win32" else "fli-mcp"))
+SCRIPTS_DIR = Path(sys.executable).resolve().parent
+FLI_MCP_EXE = str(SCRIPTS_DIR / "fli-mcp.exe")
 
 client = MultiServerMCPClient(
     {
@@ -25,24 +36,21 @@ client = MultiServerMCPClient(
                 "Authorization": f"Bearer {TAVILY_API_KEY}"
             }
         },
-        # Local MCP server for Aviationstack API
-        "Aviationstack MCP": {
-            "transport": "stdio",
-            "command": "uvx",
-            "args": [
-                "aviationstack-mcp"
-            ],
-            "env": {
-                "AVIATION_STACK_API_KEY": AVIATIONSTACK_API_KEY
-            }
+        
+        "ignav": {
+            "transport": "streamable_http",
+            "url": "https://ignav.com/mcp",
+            "headers": {
+                "Authorization": f"Bearer {IGNAV_API_KEY}"
+            },
         },
         # Custom MCP server for OpenWeather API
         "Weather MCP": {
             "transport": "stdio",
-            "command": "D:\\Work\\AI\\Agentic AI\\Projects\\PathWeaver AI - A Multi-Agent Travel Planner\\.venv\\Scripts\\python.exe",
+            "command": PYTHON_EXE,
             "args": [
                 "-u",
-                "D:\Work\AI\Agentic AI\Projects\PathWeaver AI - A Multi-Agent Travel Planner\src\custom_weather_mcp_server.py"
+                str(BASE_DIR/"custom_weather_mcp_server.py")
             ],
             "env": {
                 "OPENWEATHER_API_KEY": OPENWEATHER_API_KEY,
@@ -64,54 +72,52 @@ async def get_all_tools():
 # ######################################
 
 search_tool = None
-aviation_tools = {}
+aviation_tools: dict = {}
 
 async def initialize_mcp():
+    global search_tool, aviation_tools
 
-    global search_tool
-    global aviation_tools
-
-    if search_tool is not None:
+    if search_tool is not None and aviation_tools:
         return
 
     tools = await client.get_tools()
 
     print("\nAvailable MCP tools:")
-
     for tool in tools:
         print(tool.name)
 
     search_tool = next(
-        tool
-        for tool in tools
-        if tool.name == "tavily_search"
+        (tool for tool in tools if "tavily" in tool.name and "search" in tool.name),
+        None
     )
 
+    ignav_tool_names = {"search_flights", "search_airports", "search_cheapest_dates"}
     aviation_tools = {
         tool.name: tool
         for tool in tools
-        if tool.name != "tavily_search"
+        if tool.name in ignav_tool_names
     }
 
 async def tavily_mcp_search(query: str):
     await initialize_mcp()
 
-    result = await search_tool.ainvoke(
-        {
-            "query": query
-        }
-    )
+    result = await search_tool.ainvoke({"query": query})
+
     return result
 
-async def aviation_mcp_search(tool_name: str, tool_args: dict = None):
-    tools = await client.get_tools()
+async def aviation_mcp_search(tool_name: str, args: dict):
+    # Ensure tools are initialized once, then reuse the cached dictionary
+    if not aviation_tools:
+        await initialize_mcp()
 
-    tool = next(
-        t for t in tools
-        if t.name == tool_name
-    )
+    if tool_name not in aviation_tools:
+        raise ValueError(f"Tool '{tool_name}' not found. Available flight tools: {list(aviation_tools.keys())}")
 
-    result = await tool.ainvoke(tool_args or {})
+    tool = aviation_tools[tool_name]
+
+    result = await tool.ainvoke(args or {})
+
+    print("FLIGHT RESULT", result)
 
     return result
 

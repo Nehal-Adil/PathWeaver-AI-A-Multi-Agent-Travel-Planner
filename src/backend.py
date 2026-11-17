@@ -7,6 +7,7 @@ import asyncio
 load_dotenv()
 
 from typing import TypedDict, Annotated
+from pydantic import BaseModel, Field
 import psycopg
 from psycopg.rows import dict_row
 
@@ -18,6 +19,7 @@ from langchain_core.messages import (
 )
 
 from langchain_groq import ChatGroq
+from langchain_nvidia_ai_endpoints import ChatNVIDIA
 # from tools.tavily_tool import tavily_search
 # from tools.flight_search_tool import search_flights
 
@@ -37,6 +39,10 @@ def get_database_url():
 
     return database_url
 
+NVIDIA_API_KEY = os.getenv("NVIDIA_API_KEY")
+if not NVIDIA_API_KEY:
+    raise ValueError("NVIDIA_API_KEY is missing. Please add it to your .env first")
+
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 if not GROQ_API_KEY:
     raise ValueError("GROQ_API_KEY is missing. Please add it to your .env first")
@@ -44,15 +50,19 @@ if not GROQ_API_KEY:
 # =======================================
 # LLM
 # =======================================
-llm = ChatGroq(
-    model = "openai/gpt-oss-20b",
-    api_key=GROQ_API_KEY
+llm = ChatNVIDIA(
+    model = "nvidia/nemotron-3.5-super-vl-120b-a12b",
+    api_key=NVIDIA_API_KEY
 )
+
+# llm = ChatGroq(
+#     model = "openai/gpt-oss-20b",
+#     api_key=GROQ_API_KEY
+# )
 
 # ========================================
 # State
 # ========================================
-
 class TravelState(TypedDict):
     messages: Annotated[list[AnyMessage], operator.add]
     user_query: str 
@@ -62,33 +72,25 @@ class TravelState(TypedDict):
     llm_calls = int
     weather_results: str
 
-# ==========================================
-# Flight Agent
-# ==========================================
+class FlightQueryParams(BaseModel):
+    origin: str = Field(description="3-letter IATA departure airport code, e.g., BLR, DEL, JFK")
+    destination: str = Field(description="3-letter IATA arrival airport code, e.g., BOM, LHR, NRT")
+    departure_date: str = Field(description="Travel date in YYYY-MM-DD format")
+    return_date: str | None = Field(default=None, description="Optional return date in YYYY-MM-DD format")
 
-# def flight_agent(state: TravelState):
-#     query = state["user_query"]
-#     flight_data = search_flights(query)
+FLIGHT_AGENT_PROMPT = """You are a flight search specialist for a travel planning system.
 
-#     return {
-#         "flight_results": flight_data,
-#         "messages": [
-#             AIMessage(content="Flight results fetched.")
-#         ],
-#         "llm_calls": state.get("llm_calls", 0) + 1
-#     }
-
-FLIGHT_AGENT_PROMPT = """
-You are a travel flight expert.
+Workflow:
+1. If the user provides city names instead of 3-letter IATA airport codes, call `search_airports` first to resolve the exact airport codes.
+2. If the user's travel dates are flexible, call `search_cheapest_dates` to find the lowest fare window, then call `search_flights` for the best date.
+3. For specific dates, call `search_flights` directly.
+4. Present the top 3–5 flight options clearly with airline, timings, total price, and the clickable `booking_url` from the tool reponse.
 
 User Query:
 {query}
 
-Airport Information:
-{airport_data}
-
-Airline Information:
-{airline_data}
+Flight Information:
+{flight_data}
 
 Generate:
 
@@ -110,21 +112,32 @@ def flight_agent(state: TravelState):
     query = state["user_query"]
 
     try:
-        airports = asyncio.run(
-            aviation_mcp_search("list_airports")
+        extractor = llm.with_structured_output(FlightQueryParams)
+        params = extractor.invoke(
+            f"Extract flight search parameters from this query (current date is 2026-11-16): {query}"
         )
 
-        airlines = asyncio.run(
-            aviation_mcp_search("list_airlines")
+        search_args = {
+            "origin": params.origin,
+            "destination": params.destination,
+            "departure_date": params.departure_date,
+        }
+        if params.return_date:
+            search_args["return_date"] = params.return_date
+
+        print("\nSEARCH ARGS:", search_args)
+
+        # 3. Call fli's search_flights tool via your MCP helper
+        flights = asyncio.run(
+            aviation_mcp_search("search_flights", search_args)
         )
 
-        print("\nAIRPORTS: ", airports)
-        print("\nAIRLINES: ", airlines)
+        print("\nFLIGHTS:", flights)
 
+        # 4. Pass the live flight results into your prompt
         prompt = FLIGHT_AGENT_PROMPT.format(
             query=query,
-            airport_data=str(airports)[:3000],
-            airline_data=str(airlines)[:3000]
+            flight_data=str(flights)[:4000]
         )
 
         response = llm.invoke([

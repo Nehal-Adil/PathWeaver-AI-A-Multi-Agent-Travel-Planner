@@ -22,6 +22,7 @@ async def get_all_tools():
     tools = await client.get_tools()
     return tools
 
+# This returns tavily_search tool object
 tavily_search_tool = None
 
 async def get_tavily_search_tool():

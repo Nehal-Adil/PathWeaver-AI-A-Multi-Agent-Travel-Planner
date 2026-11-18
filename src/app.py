@@ -23,22 +23,30 @@ app = FastAPI(
     version="1.0.0"
 )
 
-BASE_DIR = Path(__file__).resolve().parent.parent
+# BASE_DIR = Path(__file__).resolve().parent.parent
 
-app.mount(
-    "/static",
-    StaticFiles(directory=os.path.join(BASE_DIR, "static")),
-    name="static"
-)
+# app.mount(
+#     "/static",
+#     StaticFiles(directory=os.path.join(BASE_DIR, "static")),
+#     name="static"
+# )
 
-templates = Jinja2Templates(
-    directory=os.path.join(BASE_DIR, "templates")
-)
+# templates = Jinja2Templates(
+#     directory=os.path.join(BASE_DIR, "templates")
+# )
 
 
 class TravelRequest(BaseModel):
     message: str
     thread_id: str | None = None
+
+class TravelResponse(BaseModel):
+    success: bool
+    thread_id: str
+    answer: str
+    assumptions: list[str] = []
+    warnings: list[str] = []
+    trip: dict = {}
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -50,7 +58,7 @@ async def home(request: Request):
     )
 
 
-@app.post("/api/travel")
+@app.post("/api/travel", response_model=TravelResponse)
 async def travel_planner(request_data: TravelRequest):
     try:
         user_message = request_data.message.strip()
@@ -107,6 +115,11 @@ async def health_check():
 async def favicon():
     return JSONResponse(content={})
 
+
+# Production: serve the built frontend. This must be the LAST line, after all /api routes.
+DIST = Path(__file__).parent.parent / "frontend" / "dist"
+if DIST.exists():
+    app.mount("/", StaticFiles(directory=DIST, html=True), name="frontend")
 
 
 if __name__ == "__main__":

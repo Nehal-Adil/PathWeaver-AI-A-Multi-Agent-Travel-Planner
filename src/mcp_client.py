@@ -21,10 +21,6 @@ llm = ChatGroq(
 # Dynamically resolve python executable from the active environment
 PYTHON_EXE = sys.executable
 BASE_DIR = Path(__file__).resolve().parent
-BIN_DIR = Path(sys.executable).resolve().parent
-FLI_MCP_BIN = str(BIN_DIR / ("fli-mcp.exe" if sys.platform == "win32" else "fli-mcp"))
-SCRIPTS_DIR = Path(sys.executable).resolve().parent
-FLI_MCP_EXE = str(SCRIPTS_DIR / "fli-mcp.exe")
 
 client = MultiServerMCPClient(
     {
@@ -68,16 +64,16 @@ async def get_all_tools():
         print(tool.name)
 
 # ######################################
-# Tavily and Aviation Tool
+# Tavily and Ignav Tool
 # ######################################
 
 search_tool = None
-aviation_tools: dict = {}
+flight_tools: dict = {}
 
 async def initialize_mcp():
-    global search_tool, aviation_tools
+    global search_tool, flight_tools
 
-    if search_tool is not None and aviation_tools:
+    if search_tool is not None and flight_tools:
         return
 
     tools = await client.get_tools()
@@ -92,7 +88,7 @@ async def initialize_mcp():
     )
 
     ignav_tool_names = {"search_flights", "search_airports", "search_cheapest_dates"}
-    aviation_tools = {
+    flight_tools = {
         tool.name: tool
         for tool in tools
         if tool.name in ignav_tool_names
@@ -105,19 +101,19 @@ async def tavily_mcp_search(query: str):
 
     return result
 
-async def aviation_mcp_search(tool_name: str, args: dict):
+async def ignav_mcp_search(tool_name: str, args: dict):
     # Ensure tools are initialized once, then reuse the cached dictionary
-    if not aviation_tools:
+    if not flight_tools:
         await initialize_mcp()
 
-    if tool_name not in aviation_tools:
-        raise ValueError(f"Tool '{tool_name}' not found. Available flight tools: {list(aviation_tools.keys())}")
+    if tool_name not in flight_tools:
+        raise ValueError(f"Tool '{tool_name}' not found. Available flight tools: {list(flight_tools.keys())}")
 
-    tool = aviation_tools[tool_name]
+    tool = flight_tools[tool_name]
 
     result = await tool.ainvoke(args or {})
 
-    print("FLIGHT RESULT", result)
+    # print("FLIGHT RESULT", result)
 
     return result
 

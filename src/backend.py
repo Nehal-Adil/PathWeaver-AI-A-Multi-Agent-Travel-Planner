@@ -23,7 +23,12 @@ from langchain_nvidia_ai_endpoints import ChatNVIDIA
 # from tools.tavily_tool import tavily_search
 # from tools.flight_search_tool import search_flights
 
+from langchain.agents import create_agent
+import traceback
+from datetime import date
+
 from mcp_client import tavily_mcp_search, aviation_mcp_search, extract_destination, forecast_mcp_search, weather_mcp_search
+import mcp_client
 
 def get_database_url():
     database_url = os.getenv("DATABASE_URL")
@@ -79,34 +84,73 @@ class FlightQueryParams(BaseModel):
     return_date: str | None = Field(default=None, description="Optional return date in YYYY-MM-DD format")
 
 FLIGHT_AGENT_PROMPT = """You are a flight search specialist for a travel planning system.
+You have these tools: search_airports, search_cheapest_dates, search_flights.
 
 Workflow:
-1. If the user provides city names instead of 3-letter IATA airport codes, call `search_airports` first to resolve the exact airport codes.
-2. If the user's travel dates are flexible, call `search_cheapest_dates` to find the lowest fare window, then call `search_flights` for the best date.
-3. For specific dates, call `search_flights` directly.
-4. Present the top 3–5 flight options clearly with airline, timings, total price, and the clickable `booking_url` from the tool reponse.
+1. Flight tools need 3-letter IATA airport codes. If the user gives a city, region or country,
+   call `search_airports` first to resolve it. For a country, pick the main international airport(s)
+   from the results (the busiest, best-connected one is a sensible default).
+2. If the user gave no exact date, or their dates are flexible, call `search_cheapest_dates`
+   to find the lowest fare window, then call `search_flights` for the best date.
+3. If the user gave specific dates, call `search_flights` directly.
+4. If the user mentions a return date or trip length, search round trip.
 
-User Query:
-{query}
+Rules:
+- There is no human to ask follow-up questions. If something is ambiguous, choose a sensible default
+  and state your assumption in one line.
+- Dates must be in the future.
+- Use ONLY tool results. Never invent flights, prices or times.
+- If a tool returns an error, read it and fix your next call (for example, resolve the airport code).
 
-Flight Information:
-{flight_data}
+Final answer: present the top 3-5 options (cheapest first) with airline, flight number(s), departure and
+arrival times, duration, stops, total price with its currency, and the clickable `booking_url` from the tool
+response. End with one or two sentences of booking advice based on the results. Be concise."""
 
-Generate:
+flight_react_agent = None
 
-1. Likely departure airport
-2. Likely arrival airport
-3. Airlines serving this route
-4. Typical flight duration
-5. Estimated airfare range
-6. Peak season pricing warning
-7. Booking advice
+async def get_flight_agent():
+    global flight_react_agent
 
-Return concise travel guidance.
-"""
+    if flight_react_agent is None:
+        await mcp_client.initialize_mcp()
+
+        flight_react_agent = create_agent(
+            llm,
+            list(mcp_client.aviation_tools.values()),
+            system_prompt=FLIGHT_AGENT_PROMPT
+        )
+    return flight_react_agent
+
+async def run_flight_agent(query: str):
+    agent = await get_flight_agent()
+    result = await agent.ainvoke(
+        {"messages": [HumanMessage(content=f"Today is {date.today().isoformat()}. {query}")]}
+    )
+
+    # Debug: see what the agent decided to call
+    for m in result["messages"]:
+        if getattr(m, "tool_calls", None):
+            print("TOOL CALLS:", [(c["name"], c["args"]) for c in m.tool_calls])
+
+    return result["messages"][-1].content
+
+def flight_agent(state: TravelState):
+    print("\nInvoking flight_agent with user query:", state["user_query"])
+
+    try:
+        flight_data = asyncio.run(run_flight_agent(state["user_query"]))
+    except Exception as e:
+        traceback.print_exc()
+        flight_data = f"Flight information could not be retrieved: {e}"
+
+    return {
+        "flight_results": flight_data,
+        "messages": [AIMessage(content="Flight recommendations generated.")],
+        "llm_calls": state.get("llm_calls", 0) + 1,
+    }
 
 # Flight Agent using MCP tools
-def flight_agent(state: TravelState):
+def flight_agent_old(state: TravelState):
     print("\nInvoking flight_agent with user query:", state["user_query"])
 
     query = state["user_query"]

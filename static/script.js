@@ -1,5 +1,7 @@
 let currentThreadId = localStorage.getItem("travel_thread_id") || null;
 let latestAnswerMarkdown = "";
+let latestTrip = {};
+const REQUEST_TIMEOUT_MS = 180000;   // multi-agent runs can take a while
 
 function setPrompt(text) {
   document.getElementById("userInput").value = text;
@@ -35,30 +37,63 @@ function hideError() {
   errorBox.textContent = "";
 }
 
-function showResult(answer, threadId) {
-  latestAnswerMarkdown = answer;
+function renderNotice(boxId, title, items) {
+  const box = document.getElementById(boxId);
+  if (!box) return;
+
+  box.replaceChildren();
+  if (!items || items.length === 0) {
+    box.classList.add("hidden");
+    return;
+  }
+
+  const heading = document.createElement("strong");
+  heading.textContent = title;
+
+  const list = document.createElement("ul");
+  items.forEach((item) => {
+    const li = document.createElement("li");
+    li.textContent = item;
+    list.appendChild(li);
+  });
+
+  box.append(heading, list);
+  box.classList.remove("hidden");
+}
+
+function showResult(data) {
+  // the AE flag emoji renders as the letters "AE" on Windows, so strip flag emoji
+  const text = data.answer.replace(/[\u{1F1E6}-\u{1F1FF}]{2}/gu, "").trim();
+
+  latestAnswerMarkdown = text;
+  latestTrip = data.trip || {};
 
   const resultSection = document.getElementById("resultSection");
   const resultBox = document.getElementById("resultBox");
   const threadInfo = document.getElementById("threadInfo");
 
-  if (typeof marked !== "undefined") {
-    resultBox.innerHTML = marked.parse(answer);
+  if (typeof marked !== "undefined" && typeof DOMPurify !== "undefined") {
+    resultBox.innerHTML = DOMPurify.sanitize(marked.parse(text));
+    resultBox.querySelectorAll("a").forEach((a) => {
+      a.target = "_blank";                  // booking links open in a new tab
+      a.rel = "noopener noreferrer";
+    });
   } else {
-    resultBox.innerText = answer;
+    resultBox.innerText = text;             // safe fallback: plain text
   }
 
-  threadInfo.textContent = `Thread ID: ${threadId}`;
+  renderNotice("assumptionsBox", "Assumptions I made. Reply below to change any:", data.assumptions);
+  renderNotice("warningsBox", "Some live data could not be retrieved:", data.warnings);
 
+  threadInfo.textContent = `Thread ID: ${data.thread_id}`;
   resultSection.classList.remove("hidden");
-
-  resultSection.scrollIntoView({
-    behavior: "smooth",
-    block: "start",
-  });
+  resultSection.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 async function sendMessage() {
+  const sendBtn = document.getElementById("sendBtn");
+  if (sendBtn.disabled) return;             // blocks double-submit (e.g. Ctrl+Enter while loading)
+
   hideError();
 
   const input = document.getElementById("userInput");
@@ -71,19 +106,23 @@ async function sendMessage() {
 
   setLoading(true);
 
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
   try {
     const response = await fetch("/api/travel", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        message: message,
-        thread_id: currentThreadId,
-      }),
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: message, thread_id: currentThreadId }),
+      signal: controller.signal,
     });
 
-    const data = await response.json();
+    let data;
+    try {
+      data = await response.json();
+    } catch {
+      throw new Error(`Server error (${response.status}). Please try again.`);
+    }
 
     if (!response.ok || !data.success) {
       throw new Error(data.error || "Something went wrong.");
@@ -92,17 +131,32 @@ async function sendMessage() {
     currentThreadId = data.thread_id;
     localStorage.setItem("travel_thread_id", currentThreadId);
 
-    showResult(data.answer, data.thread_id);
+    showResult(data);
   } catch (error) {
-    showError(error.message);
+    showError(
+      error.name === "AbortError"
+        ? "This is taking too long. Please try again."
+        : error.message
+    );
   } finally {
+    clearTimeout(timer);
     setLoading(false);
   }
 }
 
+function newTrip() {
+  currentThreadId = null;
+  localStorage.removeItem("travel_thread_id");
+  latestAnswerMarkdown = "";
+  latestTrip = {};
+  document.getElementById("userInput").value = "";
+  document.getElementById("resultSection").classList.add("hidden");
+  hideError();
+}
+
 function copyResult() {
   const resultBox = document.getElementById("resultBox");
-  const text = resultBox.innerText;
+  const text = latestAnswerMarkdown || resultBox.innerText;
 
   if (!text) {
     return;
@@ -128,10 +182,12 @@ function copyResult() {
 function downloadPDF() {
   const pdfContent = document.getElementById("pdfContent");
 
-  if (!latestAnswerMarkdown || !pdfContent) {
+  if (!latestAnswerMarkdown) {
     showError("No travel plan available to download.");
     return;
   }
+  document.title = pdfFilename().replace(".pdf", "");   // becomes the default file name
+  window.print();                                       // user picks "Save as PDF"
 
   const downloadBtn = document.querySelector(".download-btn");
   const oldText = downloadBtn.textContent;
@@ -139,25 +195,20 @@ function downloadPDF() {
   downloadBtn.textContent = "Preparing PDF...";
   downloadBtn.disabled = true;
 
+  function pdfFilename() {
+    const dest = (latestTrip.destination || "trip").toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    return `travel-plan-${dest}.pdf`;
+  }
+
   const options = {
     margin: 0.5,
-    filename: "ai-travel-plan.pdf",
-    image: {
-      type: "jpeg",
-      quality: 0.98,
-    },
-    html2canvas: {
-      scale: 2,
-      useCORS: true,
-      backgroundColor: "#ffffff",
-    },
-    jsPDF: {
-      unit: "in",
-      format: "a4",
-      orientation: "portrait",
-    },
+    filename: pdfFilename(),
+    image: { type: "jpeg", quality: 0.95 },
+    html2canvas: { scale: 1.5, useCORS: true, backgroundColor: "#ffffff" },
+    jsPDF: { unit: "in", format: "a4", orientation: "portrait" },
     pagebreak: {
-      mode: ["avoid-all", "css", "legacy"],
+      mode: ["css", "legacy"],                      // no avoid-all
+      avoid: ["h2", "h3", "h4", "tr", "li"],        // targeted: don't slice these
     },
   };
 

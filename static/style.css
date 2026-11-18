@@ -23,16 +23,12 @@ body {
   inset: 0;
   z-index: -1;
   background:
-    radial-gradient(
-      circle at top left,
+    radial-gradient(circle at top left,
       rgba(56, 189, 248, 0.18),
-      transparent 32%
-    ),
-    radial-gradient(
-      circle at top right,
+      transparent 32%),
+    radial-gradient(circle at top right,
       rgba(168, 85, 247, 0.18),
-      transparent 28%
-    ),
+      transparent 28%),
     linear-gradient(135deg, #07111f 0%, #0f172a 45%, #111827 100%);
 }
 
@@ -494,5 +490,39 @@ footer {
 
   .pdf-content {
     padding: 20px;
+  }
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  #pdfContent,
+  #pdfContent * {
+    visibility: visible;
+  }
+
+  #pdfContent {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+  }
+
+  h2,
+  h3,
+  h4 {
+    break-after: avoid;
+  }
+
+  table,
+  tr,
+  li {
+    break-inside: avoid;
+  }
+
+  @page {
+    margin: 12mm;
   }
 }

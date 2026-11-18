@@ -27,7 +27,7 @@ from langchain.agents import create_agent
 import traceback
 from datetime import date
 
-from mcp_client import tavily_mcp_search, aviation_mcp_search, extract_destination, forecast_mcp_search, weather_mcp_search
+from mcp_client import tavily_mcp_search, ignav_mcp_search, extract_destination, forecast_mcp_search, weather_mcp_search
 import mcp_client
 
 def get_database_url():
@@ -76,12 +76,40 @@ class TravelState(TypedDict):
     itinerary: str
     llm_calls = int
     weather_results: str
+    trip: dict
+    assumptions: list[str]
 
 class FlightQueryParams(BaseModel):
     origin: str = Field(description="3-letter IATA departure airport code, e.g., BLR, DEL, JFK")
     destination: str = Field(description="3-letter IATA arrival airport code, e.g., BOM, LHR, NRT")
     departure_date: str = Field(description="Travel date in YYYY-MM-DD format")
     return_date: str | None = Field(default=None, description="Optional return date in YYYY-MM-DD format")
+
+class TripRequest(BaseModel):
+    destination: str
+    origin_city: str | None = Field(None, description="City the user departs from, if stated")
+    nights: int | None = Field(None, description="Number of nights (5 days = 4 nights)")
+    start_date: str | None = Field(None, description="YYYY-MM-DD if stated, else null")
+    travelers: int = 1
+    budget_level: str = Field("mid-range", description="budget | mid-range | luxury")
+    interests: list[str] = []
+
+
+async def intake_node(state: TravelState):
+    req = await llm.with_structured_output(TripRequest).ainvoke(
+        f"Today is {date.today().isoformat()}. Extract the trip request: {state['user_query']}"
+    )
+    
+    assumptions = []
+
+    if req.origin_city is None:
+        req.origin_city = "Delhi"
+        assumptions.append("Departing from Delhi (you didn't say which city).")
+    if req.start_date is None:
+        assumptions.append("Dates chosen automatically from the cheapest fares found.")
+    if req.nights is None:
+        req.nights = 4
+    return {"trip": req.model_dump(), "assumptions": assumptions}
 
 FLIGHT_AGENT_PROMPT = """You are a flight search specialist for a travel planning system.
 You have these tools: search_airports, search_cheapest_dates, search_flights.
@@ -116,7 +144,7 @@ async def get_flight_agent():
 
         flight_react_agent = create_agent(
             llm,
-            list(mcp_client.aviation_tools.values()),
+            list(mcp_client.flight_tools.values()),
             system_prompt=FLIGHT_AGENT_PROMPT
         )
     return flight_react_agent
@@ -173,7 +201,7 @@ def flight_agent_old(state: TravelState):
 
         # 3. Call fli's search_flights tool via your MCP helper
         flights = asyncio.run(
-            aviation_mcp_search("search_flights", search_args)
+            ignav_mcp_search("search_flights", search_args)
         )
 
         print("\nFLIGHTS:", flights)
@@ -397,12 +425,16 @@ def run_travel_agent(user_input: str, thread_id: str | None = None):
     final_answer = result["messages"][-1].content
 
     return {
-        "thread_id": thread_id,
-        "answer": final_answer,
-        "flight_results": result.get("flight_results", ""),
-        "hotel_results": result.get("hotel_results", ""),
-        "weather_results": result.get("weather_results", ""),
-        "itinerary": result.get("itinerary", ""),
-        "llm_calls": result.get("llm_calls", 0),
-    }
+    "success": True,
+    "thread_id": thread_id,
+    "answer": final_answer,
+    "assumptions": result.get("assumptions", []),   # Read from result state, not final_answer
+    "warnings": result.get("errors", []),           # Read from result state
+    "trip": result.get("trip", {}),                 # Read from result state
+    "flight_results": result.get("flight_results", ""),
+    "hotel_results": result.get("hotel_results", ""),
+    "weather_results": result.get("weather_results", ""),
+    "itinerary": result.get("itinerary", ""),
+    "llm_calls": result.get("llm_calls", 0),
+}
     

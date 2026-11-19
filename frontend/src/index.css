@@ -1,120 +1,258 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800;900&family=Lora:wght@400;500;600;700&display=swap");
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+/* @import "@fontsource-variable/geist"; */
+@import "./styles/theme.css";
+
+/* ── Base styles ──────────────────────────────────────────────── */
 
 @layer base {
+  * {
+    @apply border-border;
+  }
+
+  button,
+  [role="button"],
+  [role="menuitem"],
+  [role="option"],
+  [role="tab"],
+  a,
+  label[for],
+  select,
+  summary,
+  [tabindex]:not([tabindex="-1"]) {
+    cursor: pointer !important;
+  }
+
+  [data-sidebar="sidebar"] {
+    overflow: hidden;
+  }
+
+  html {
+    @apply scroll-smooth bg-background;
+  }
+
   body {
-    background-color: #07111f;
-    color: #ffffff;
-    font-family: Inter, system-ui, -apple-system, sans-serif;
-    overflow-x: hidden;
-  }
-}
-
-/* Custom radial backdrop from original style.css */
-.page-bg {
-  background:
-    radial-gradient(circle at top left, rgba(56, 189, 248, 0.18), transparent 32%),
-    radial-gradient(circle at top right, rgba(168, 85, 247, 0.18), transparent 28%),
-    linear-gradient(135deg, #07111f 0%, #0f172a 45%, #111827 100%);
-}
-
-/* Clean document styling for the generated AI itinerary */
-.markdown-body h1 {
-  font-size: 1.875rem;
-  font-weight: 800;
-  color: #0f172a;
-  border-bottom: 3px solid #2563eb;
-  padding-bottom: 0.5rem;
-  margin-bottom: 1rem;
-}
-
-.markdown-body h2 {
-  font-size: 1.35rem;
-  font-weight: 800;
-  color: #0f172a;
-  border-left: 5px solid #2563eb;
-  background: #eff6ff;
-  padding: 0.5rem 0.75rem;
-  border-radius: 0.5rem;
-  margin-top: 1.5rem;
-  margin-bottom: 0.75rem;
-}
-
-.markdown-body h3 {
-  font-size: 1.125rem;
-  font-weight: 700;
-  color: #1d4ed8;
-  margin-top: 1.25rem;
-  margin-bottom: 0.5rem;
-}
-
-.markdown-body p {
-  margin-bottom: 0.875rem;
-  line-height: 1.7;
-  color: #374151;
-}
-
-.markdown-body ul,
-.markdown-body ol {
-  margin: 0.5rem 0 1rem 1.5rem;
-  color: #374151;
-}
-
-.markdown-body li {
-  margin-bottom: 0.4rem;
-}
-
-.markdown-body table {
-  width: 100%;
-  border-collapse: collapse;
-  margin: 1rem 0;
-}
-
-.markdown-body th,
-.markdown-body td {
-  border: 1px solid #e5e7eb;
-  padding: 0.625rem;
-  text-align: left;
-}
-
-.markdown-body th {
-  background: #eff6ff;
-  color: #111827;
-  font-weight: 800;
-}
-
-.markdown-body a {
-  color: #2563eb;
-  text-decoration: underline;
-}
-
-/* Print media rules for clean Save-as-PDF */
-@media print {
-  body * {
-    visibility: hidden;
+    @apply bg-background text-foreground;
+    font-family:
+      var(--font-body, "Supreme"),
+      system-ui,
+      -apple-system,
+      sans-serif;
+    font-weight: var(--font-body-weight);
   }
 
-  #pdfContent,
-  #pdfContent * {
-    visibility: visible;
-  }
-
-  #pdfContent {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 100%;
-    padding: 0;
-  }
-
+  h1,
   h2,
   h3,
-  table,
-  tr,
-  li {
-    break-inside: avoid;
+  h4,
+  h5,
+  h6 {
+    font-family:
+      var(--font-heading, "Supreme"),
+      system-ui,
+      -apple-system,
+      sans-serif;
+    font-weight: var(--font-heading-weight);
   }
 
-  @page {
-    margin: 12mm;
+  button,
+  nav {
+    font-family:
+      var(--font-heading, "Supreme"),
+      system-ui,
+      -apple-system,
+      sans-serif;
   }
+}
+
+/* ── Component styles ─────────────────────────────────────────── */
+
+@layer components {
+  .btn-filled {
+    @apply bg-primary hover:bg-primary-hover
+           border-2 border-foreground text-foreground uppercase font-bold
+           py-3 px-7 rounded-full inline-flex items-center gap-2
+           transition-all duration-200;
+    transition-timing-function: cubic-bezier(0.34, 1, 0.64, 1);
+  }
+
+  .btn-transparent {
+    @apply bg-transparent hover:bg-foreground hover:text-background
+           border-2 border-foreground text-foreground uppercase font-bold
+           py-3 px-7 rounded-full inline-flex items-center gap-2
+           transition-all duration-200;
+  }
+
+  .card-hover {
+    @apply transition-transform duration-500 hover:scale-[1.02];
+    transition-timing-function: cubic-bezier(0.34, 1, 0.64, 1);
+  }
+
+  .heading-xl {
+    @apply font-black text-6xl md:text-8xl lg:text-9xl uppercase
+           tracking-tighter leading-[0.85];
+  }
+
+  .heading-lg {
+    @apply font-extrabold md:font-black text-3xl md:text-5xl lg:text-5xl
+           tracking-normal leading-[1.15];
+  }
+
+  .heading-md {
+    @apply font-extrabold text-2xl md:text-3xl tracking-normal leading-[1.2];
+  }
+
+  .heading-sm {
+    @apply font-bold text-xl uppercase tracking-tight;
+  }
+
+  .nav-text {
+    @apply uppercase font-bold text-sm tracking-[1.8px];
+  }
+
+  .body-text {
+    @apply font-normal leading-[1.25] text-[2rem] md:text-[3.2rem];
+    font-family: "Lora", Georgia, serif;
+  }
+
+  .footer-header {
+    @apply uppercase font-bold text-xs md:text-sm tracking-[1.8px] text-foreground mb-3 md:mb-4;
+  }
+
+  .footer-link {
+    @apply underline decoration-2 text-sm md:text-base text-foreground
+           hover:opacity-70 transition-opacity duration-200;
+  }
+
+  .article-title {
+    font-size: 120px;
+  }
+
+  @media (max-width: 700px) {
+    .article-title {
+      font-size: 60px;
+    }
+  }
+}
+
+/* ── CyclerNav ────────────────────────────────────────────────── */
+
+.cycler-tabs-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.cycler-tabs-nav button {
+  padding: 0.5rem 1rem;
+  border-radius: 3.2rem;
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 2px solid #fff;
+  color: rgba(255, 255, 255, 0.7);
+  transition:
+    background-color 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+    color 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.cycler-tabs-nav button .timer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  background: rgba(255, 255, 255, 0.15);
+  display: none;
+  z-index: 1;
+}
+
+.cycler-tabs-nav button > *:not(.timer) {
+  position: relative;
+  z-index: 2;
+}
+
+.cycler-tabs-nav button.active {
+  color: #000;
+  border-color: #fff;
+  background: #fff;
+}
+
+.cycler-tabs-nav button:not(.active):hover {
+  background: #fff;
+  color: #000;
+}
+
+.cycler-tabs-nav button.active .timer {
+  display: block;
+}
+
+.cycler-tabs-nav button.toggle-autoplay {
+  background: rgba(255, 255, 255, 0.15);
+  color: #fff;
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  display: block;
+  width: 2.375rem;
+  height: 2.375rem;
+  padding: 0;
+  border-radius: 2.375rem;
+}
+
+.cycler-tabs-nav button.toggle-autoplay svg {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate3d(-50%, -50%, 0);
+}
+
+.cycler-tabs-nav button.toggle-autoplay.playing svg.play,
+.cycler-tabs-nav button.toggle-autoplay:not(.playing) svg.pause {
+  opacity: 0;
+}
+
+.cycler-tabs-nav button.toggle-autoplay:not(.playing) svg.play {
+  opacity: 1;
+}
+
+/* Variant for non-wallpaper contexts (cream background) */
+.cycler-tabs-nav.light button {
+  color: var(--muted-foreground);
+  border-color: var(--foreground);
+}
+
+.cycler-tabs-nav.light button.active {
+  color: var(--background);
+  border-color: var(--foreground);
+  background: var(--foreground);
+}
+
+.cycler-tabs-nav.light button .timer {
+  background: var(--background);
+}
+
+.cycler-tabs-nav.light button:not(.active):hover {
+  background: var(--foreground);
+  color: var(--background);
+}
+
+.cycler-tabs-nav.light button.toggle-autoplay {
+  background: transparent;
+  color: var(--foreground);
+  border-color: var(--foreground);
+}
+
+.cycler-tabs-nav.light button.toggle-autoplay:hover {
+  background: var(--foreground);
+  color: var(--background);
 }

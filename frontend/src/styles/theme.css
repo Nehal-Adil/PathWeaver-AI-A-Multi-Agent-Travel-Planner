@@ -1,7 +1,7 @@
 /*
- * Roamie Theme Tokens
+ * Pathweaver Theme Tokens
  *
- * This file is separate from index.css so shadcn/Lovable updates
+ * This file is separate from index.css so shadcn updates
  * won't overwrite our brand tokens. index.css imports this file.
  *
  * Format: bare oklch channels so Tailwind v4 opacity modifiers work.
@@ -14,20 +14,20 @@
   --font-body-weight: 400;
 
   /* Base */
-  --background: oklch(96.5% 0.025 68);      /* #fef5ec */
-  --foreground: oklch(0% 0 0);              /* black */
+  --background: oklch(96.5% 0.025 68); /* #fef5ec */
+  --foreground: oklch(0% 0 0); /* black */
 
   /* Card */
   --card: oklch(96.5% 0.025 68);
   --card-foreground: oklch(0% 0 0);
 
   /* Primary */
-  --primary: oklch(83.5% 0.097 338.5);      /* #f7b0e0 lavender */
+  --primary: oklch(83.5% 0.097 338.5); /* #f7b0e0 lavender */
   --primary-foreground: oklch(0% 0 0);
-  --primary-hover: oklch(68.5% 0.18 50);    /* #fc8500 orange */
+  --primary-hover: oklch(68.5% 0.18 50); /* #fc8500 orange */
 
   /* Secondary */
-  --secondary: oklch(40.5% 0.12 310);       /* deep purple */
+  --secondary: oklch(40.5% 0.12 310); /* deep purple */
   --secondary-foreground: oklch(100% 0 0);
   --secondary-hover: oklch(34% 0.1 310);
 
@@ -50,9 +50,9 @@
   --destructive-foreground: oklch(100% 0 0);
 
   /* Sidebar */
-  --sidebar: oklch(93% 0.03 60);             /* solid warm tint */
+  --sidebar: oklch(93% 0.03 60); /* solid warm tint */
   --sidebar-foreground: oklch(0% 0 0);
-  --sidebar-accent: oklch(88.5% 0.03 55);   /* #ecd9c8 */
+  --sidebar-accent: oklch(88.5% 0.03 55); /* #ecd9c8 */
   --sidebar-accent-foreground: oklch(0% 0 0);
   --sidebar-border: oklch(0% 0 0 / 0.2);
   --sidebar-ring: oklch(40.5% 0.12 310);
@@ -146,6 +146,7 @@
   --breakpoint-canvas-show: 1261px;
 
   /* Fonts — --font-body/--font-heading set by style packs via SET_FONTS */
-  --font-sans: var(--font-body, "Supreme"), system-ui, -apple-system, sans-serif;
+  --font-sans:
+    var(--font-body, "Supreme"), system-ui, -apple-system, sans-serif;
   --font-serif: var(--font-heading, "Lora"), Georgia, serif;
 }

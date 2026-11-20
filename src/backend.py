@@ -6,7 +6,7 @@ import asyncio
 
 load_dotenv()
 
-from typing import TypedDict, Annotated
+from typing import TypedDict, Annotated, Any
 from pydantic import BaseModel, Field
 import psycopg
 from psycopg.rows import dict_row
@@ -68,16 +68,32 @@ llm = ChatNVIDIA(
 # ========================================
 # State
 # ========================================
-class TravelState(TypedDict):
+class TravelState(TypedDict, total=False):
     messages: Annotated[list[AnyMessage], operator.add]
     user_query: str 
+
+    # Supervisor + Guardrail state
+    guardrail_allowed: bool
+    guardrail_reason: str
+    selected_agents: list[str]
+    trip_constraints: dict[str, Any]
+    supervisor_reasoning: str
+
     flight_results: str
     hotel_results: str
     itinerary: str
-    llm_calls = int
     weather_results: str
     trip: dict
     assumptions: list[str]
+
+    # New budget + HITL state
+    budget_result: str
+    approval_request: str
+    approved: bool
+    human_feedback: str
+    final_response: str
+
+    llm_calls = int
 
 class FlightQueryParams(BaseModel):
     origin: str = Field(description="3-letter IATA departure airport code, e.g., BLR, DEL, JFK")
@@ -93,6 +109,52 @@ class TripRequest(BaseModel):
     travelers: int = 1
     budget_level: str = Field("mid-range", description="budget | mid-range | luxury")
     interests: list[str] = []
+
+# Shared Helpers
+KNOWN_AGENTS = {
+    "flight_agent",
+    "hotel_agent",
+    "weather_agent",
+    "budget_agent",
+    "itinerary_agent"
+}
+
+AGENT_ORDER = [
+    "flight_agent",
+    "hotel_agent",
+    "weather_agent",
+    "budget_agent",
+    "itinerary_agent"
+]
+
+def _llm_text(system_prompt: str, user_prompt: str) -> str:
+    response = llm.invoke(
+        [
+            SystemMessage(content=system_prompt),
+            HumanMessage(content=user_prompt)
+        ]
+    )
+    return str(response.content)
+
+def _json_from_llm(text: str) -> dict[str, Any]:
+    """Extract the first complete JSON object returned by the model."""
+    start = text.find("{")
+    end = text.rfind("}")
+
+    if start == -1 or end == -1 or end < start:
+        raise ValueError("The model did not return a JSON object")
+
+    return json.loads(text[start : end + 1])
+
+def _empty_constraints() -> dict[str, Any]:
+    return {
+        "destination": "",
+        "origin": "",
+        "duration": "",
+        "budget": "",
+        "travel_style": "",
+        "special_preference": []
+    }
 
 
 async def intake_node(state: TravelState):

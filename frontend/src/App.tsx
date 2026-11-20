@@ -1,17 +1,39 @@
-import Landing from "./pages/landing";
+import { GoogleOAuthProvider } from "@react-oauth/google";
+import { AuthProvider } from "./context/AuthContext";
+import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { ProtectedRoute, PublicOnlyRoute } from "./components/ProtectedRoute";
+import { AuthPage, Landing, NotFound } from "./pages";
+
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || "";
 
 function App() {
   return (
-    <div className="relative min-h-screen">
-      {/* Ambient Background & Blurred Orbs */}
-      {/* <div className="page-bg fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute top-[8%] left-[5%] h-[300px] w-[300px] rounded-full bg-blue-600 opacity-45 blur-[60px]" />
-        <div className="absolute top-[20%] right-[8%] h-[260px] w-[260px] rounded-full bg-purple-600 opacity-45 blur-[60px]" />
-        <div className="absolute bottom-[8%] left-[35%] h-[220px] w-[220px] rounded-full bg-teal-500 opacity-45 blur-[60px]" />
-      </div> */}
+    <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
+      <AuthProvider>
+        <BrowserRouter>
+          <Routes>
+            {/* Public Landing Page */}
+            <Route path="/" element={<Landing />} />
 
-      <Landing />
-    </div>
+            {/* Auth Page (redirects to /chat if already signed in) */}
+            <Route element={<PublicOnlyRoute />}>
+              <Route path="/auth" element={<AuthPage />} />
+            </Route>
+
+            {/* Protected Chat Workspace */}
+            <Route element={<ProtectedRoute />}>
+              <Route
+                path="/chat"
+                element={<div>Your Pathweaver Chat UI</div>}
+              />
+            </Route>
+
+            {/* Catch-all fallback */}
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </BrowserRouter>
+      </AuthProvider>
+    </GoogleOAuthProvider>
   );
 }
 

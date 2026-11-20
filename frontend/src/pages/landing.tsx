@@ -83,7 +83,7 @@ function Landing() {
               FAQ
             </a>
           </nav>
-          <Link to="/sign-in">
+          <Link to="/auth">
             <AiButton size="sm">
               Sign In
               <ArrowRight />
@@ -110,13 +110,13 @@ function Landing() {
               in one conversation.
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mt-10">
-              <Link to="/sign-in">
+              <Link to="/chat">
                 <AiButton size="lg">
                   Start Planning
                   <ArrowRight />
                 </AiButton>
               </Link>
-              <a href="#agents">
+              <a href="#features">
                 <AiButton variant="outline" size="lg">
                   How It Works
                 </AiButton>
@@ -343,14 +343,14 @@ function Landing() {
         <section className="py-20 text-center relative">
           <div
             aria-hidden
-            className="pointer-events-none absolute inset-0 -z-0 bg-[radial-gradient(ellipse_at_center,var(--color-primary)/0.18,transparent_60%)]"
+            className="pointer-events-none absolute inset-0 z-0 bg-[radial-gradient(ellipse_at_center,var(--color-primary)/0.18,transparent_60%)]"
           />
           <div className="relative">
             <h2 className="heading-lg">READY TO EXPLORE?</h2>
             <p className="font-serif text-lg text-muted-foreground mt-4">
               Your next trip starts with a question.
             </p>
-            <Link to="/sign-in">
+            <Link to="/auth">
               <AiButton size="lg" className="mt-8">
                 Get Started Free
                 <ArrowRight />

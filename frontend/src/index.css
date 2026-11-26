@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800;900&family=Lora:wght@400;500;600;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Lora:wght@400;500;600;700&display=swap");
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
@@ -50,7 +50,7 @@
   h5,
   h6 {
     font-family:
-      var(--font-heading, "Supreme"),
+      var(--font-heading, "Space Grotesk"),
       system-ui,
       -apple-system,
       sans-serif;
@@ -60,11 +60,24 @@
   button,
   nav {
     font-family:
-      var(--font-heading, "Supreme"),
+      var(--font-heading, "Space Grotesk"),
       system-ui,
       -apple-system,
       sans-serif;
   }
+}
+
+@utility bg-sunset {
+  background-image: var(--gradient-sunset);
+}
+@utility text-sunset {
+  background-image: var(--gradient-sunset);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+@utility shadow-glow {
+  box-shadow: var(--shadow-glow);
 }
 
 /* ── Component styles ─────────────────────────────────────────── */
@@ -161,8 +174,8 @@
   align-items: center;
   justify-content: center;
   background: transparent;
-  border: 2px solid #fff;
-  color: rgba(255, 255, 255, 0.7);
+  border: 2px solid var(--foreground);
+  color: var(--muted-foreground);
   transition:
     background-color 0.4s cubic-bezier(0.16, 1, 0.3, 1),
     color 0.4s cubic-bezier(0.16, 1, 0.3, 1);
@@ -184,14 +197,14 @@
 }
 
 .cycler-tabs-nav button.active {
-  color: #000;
-  border-color: #fff;
-  background: #fff;
+  color: var(--primary-foreground);
+  border-color: transparent;
+  background: var(--gradient-sunset);
 }
 
 .cycler-tabs-nav button:not(.active):hover {
-  background: #fff;
-  color: #000;
+  background: var(--foreground);
+  color: var(--background);
 }
 
 .cycler-tabs-nav button.active .timer {

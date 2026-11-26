@@ -3,6 +3,7 @@ import { AuthProvider } from "./context/AuthContext";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { ProtectedRoute, PublicOnlyRoute } from "./components/ProtectedRoute";
 import { AuthPage, Landing, NotFound } from "./pages";
+import Chat from "./pages/Chat";
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || "";
 
@@ -24,7 +25,7 @@ function App() {
             <Route element={<ProtectedRoute />}>
               <Route
                 path="/chat"
-                element={<div>Your Pathweaver Chat UI</div>}
+                element={<Chat />}
               />
             </Route>
 

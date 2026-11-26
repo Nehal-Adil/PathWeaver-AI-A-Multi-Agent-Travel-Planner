@@ -8,59 +8,59 @@
  * e.g. bg-accent/50 → oklch(85% 0.04 68 / 0.5)
  */
 
-:root {
+ :root {
   /* Font weights — overridden by style packs via SET_FONTS */
   --font-heading-weight: 700;
   --font-body-weight: 400;
 
   /* Base */
-  --background: oklch(96.5% 0.025 68); /* #fef5ec */
-  --foreground: oklch(0% 0 0); /* black */
+  --background: oklch(18% 0.07 300);         /* deep violet */
+  --foreground: oklch(94% 0.03 60);          /* warm cream */
 
   /* Card */
-  --card: oklch(96.5% 0.025 68);
-  --card-foreground: oklch(0% 0 0);
+  --card: oklch(24% 0.08 300);
+  --card-foreground: oklch(94% 0.03 60);
 
   /* Primary */
-  --primary: oklch(83.5% 0.097 338.5); /* #f7b0e0 lavender */
-  --primary-foreground: oklch(0% 0 0);
-  --primary-hover: oklch(68.5% 0.18 50); /* #fc8500 orange */
+  --primary: oklch(72% 0.19 50);             /* sunset orange */
+  --primary-foreground: oklch(18% 0.07 300);
+  --primary-hover: oklch(64% 0.25 0);        /* hot pink */
 
   /* Secondary */
-  --secondary: oklch(40.5% 0.12 310); /* deep purple */
+  --secondary: oklch(40.5% 0.12 310);       /* deep purple */
   --secondary-foreground: oklch(100% 0 0);
   --secondary-hover: oklch(34% 0.1 310);
 
   /* Accent */
-  --accent: oklch(85% 0.04 68);
-  --accent-foreground: oklch(0% 0 0);
+  --accent: oklch(64% 0.25 0);
+  --accent-foreground: oklch(98% 0.01 60);
   --accent-red: oklch(59% 0.22 30);
   --accent-pink: oklch(72% 0.16 345);
 
   /* Muted */
-  --muted: oklch(88% 0.02 68);
-  --muted-foreground: oklch(50% 0.02 68);
+  --muted: oklch(28% 0.07 300);
+  --muted-foreground: oklch(78% 0.04 330);
 
   /* Popover */
-  --popover: oklch(96.5% 0.025 68);
-  --popover-foreground: oklch(0% 0 0);
+  --popover: oklch(24% 0.08 300);
+  --popover-foreground: oklch(94% 0.03 60);
 
   /* Destructive */
   --destructive: oklch(64.6% 0.196 12.214);
   --destructive-foreground: oklch(100% 0 0);
 
   /* Sidebar */
-  --sidebar: oklch(93% 0.03 60); /* solid warm tint */
-  --sidebar-foreground: oklch(0% 0 0);
-  --sidebar-accent: oklch(88.5% 0.03 55); /* #ecd9c8 */
-  --sidebar-accent-foreground: oklch(0% 0 0);
-  --sidebar-border: oklch(0% 0 0 / 0.2);
+  --sidebar: oklch(21% 0.075 300);
+  --sidebar-foreground: oklch(94% 0.03 60);
+  --sidebar-accent: oklch(30% 0.08 300);
+  --sidebar-accent-foreground: oklch(94% 0.03 60);
+  --sidebar-border: oklch(94% 0.03 60 / 0.12);
   --sidebar-ring: oklch(40.5% 0.12 310);
 
   /* UI Elements */
-  --border: oklch(0% 0 0);
-  --input: oklch(0% 0 0);
-  --ring: oklch(40.5% 0.12 310);
+  --border: oklch(94% 0.03 60 / 0.15);
+  --input: oklch(94% 0.03 60 / 0.25);
+  --ring: oklch(64% 0.25 0);
   --radius: 1.5rem;
 
   /* Vibrant Card Backgrounds */
@@ -78,6 +78,11 @@
   --warning: oklch(75% 0.16 80);
   --error: oklch(60% 0.2 25);
   --info: oklch(70% 0.12 210);
+
+  /* Sunset gradient + glow */
+  --gradient-sunset: linear-gradient(120deg, oklch(72% 0.19 50), oklch(64% 0.25 0));
+  --shadow-glow: 0 0 40px -8px oklch(64% 0.25 0 / 0.55);
+  --font-body: "Space Grotesk";
 
   /* Transitions */
   --transition-fast: 150ms ease-in-out;
@@ -146,7 +151,6 @@
   --breakpoint-canvas-show: 1261px;
 
   /* Fonts — --font-body/--font-heading set by style packs via SET_FONTS */
-  --font-sans:
-    var(--font-body, "Supreme"), system-ui, -apple-system, sans-serif;
-  --font-serif: var(--font-heading, "Lora"), Georgia, serif;
+  --font-sans: var(--font-body, "Supreme"), system-ui, -apple-system, sans-serif;
+  --font-serif: "Lora", Georgia, serif;
 }

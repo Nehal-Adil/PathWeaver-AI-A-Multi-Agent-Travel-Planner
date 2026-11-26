@@ -19,7 +19,7 @@ interface AuthContextType {
   isLoading: boolean;
   loginWithGoogle: (credential: string) => Promise<void>;
   loginWithEmail: (email: string, password: string) => Promise<void>;
-  signupWithEmail: (email: string, password: string) => Promise<void>;
+  signupWithEmail: (name: string, email: string, password: string) => Promise<void>;
   logout: () => void;
 }
 
@@ -82,12 +82,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(data);
   };
 
-  const signupWithEmail = async (email: string, password: string) => {
+  const signupWithEmail = async (name: string, email: string, password: string) => {
     const res = await fetch("/api/auth/signup", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ name, email, password }),
     });
 
     const data = await res.json();

@@ -30,19 +30,7 @@ from datetime import date
 from mcp_client import tavily_mcp_search, ignav_mcp_search, extract_destination, forecast_mcp_search, weather_mcp_search
 import mcp_client
 
-def get_database_url():
-    database_url = os.getenv("DATABASE_URL")
-
-    if not database_url:
-        raise ValueError(
-            "DATABASE_URL is missing. Please add in your .env"
-        )
-
-    if "sslmode" not in database_url:
-        separator = "&" if "?" in database_url else "?"
-        database_url = f"{database_url}{separator}sslmode=require"
-
-    return database_url
+from db import get_database_url, checkpointer
 
 NVIDIA_API_KEY = os.getenv("NVIDIA_API_KEY")
 if not NVIDIA_API_KEY:
@@ -443,17 +431,6 @@ graph.add_edge("final_agent", END)
 # =================================
 # PostgreSQL Checkpointer
 # =================================
-DATABASE_URL = get_database_url()
-
-_conn = psycopg.connect(
-    DATABASE_URL,
-    autocommit=True,
-    row_factory=dict_row,
-    connect_timeout=5
-)
-
-checkpointer = PostgresSaver(_conn)
-checkpointer.setup()
 
 travel_graph = graph.compile(checkpointer=checkpointer)
 

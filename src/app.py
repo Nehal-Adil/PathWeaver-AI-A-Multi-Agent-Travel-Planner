@@ -1,12 +1,13 @@
 import os
 from pathlib import Path
 import traceback
+import uuid
 import uvicorn
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Depends, HTTPException, status
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
 from backend import run_travel_agent
@@ -17,23 +18,28 @@ nest_asyncio.apply()
 
 sniffio.current_async_library_cvar.set("asyncio")
 
+# Import shared DB connection, checkpointer and auth dependencies
+from db import _conn, checkpointer
+from auth import router as auth_router, get_current_user
+
 app = FastAPI(
     title="PathWeaver AI",
     description="LangGraph Multi-Agent Travel Planner with FastAPI and Frontend",
     version="1.0.0"
 )
 
-# BASE_DIR = Path(__file__).resolve().parent.parent
+FRONTEND_ORIGIN = os.getenv("FRONTEND_ORIGIN", "http://localhost:5173")
 
-# app.mount(
-#     "/static",
-#     StaticFiles(directory=os.path.join(BASE_DIR, "static")),
-#     name="static"
-# )
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[FRONTEND_ORIGIN],
+    allow_credentials=True, # Crucial: allows browser to send/receive HttpOnly cookies
+    allow_methods=["*"],
+    allow_headers=["*"] 
+)
 
-# templates = Jinja2Templates(
-#     directory=os.path.join(BASE_DIR, "templates")
-# )
+# Register Auth Routes (/api/auth/google, /signup, /login, /me, /logout)
+app.include_router(auth_router)
 
 
 class TravelRequest(BaseModel):
@@ -49,28 +55,47 @@ class TravelResponse(BaseModel):
     trip: dict = {}
 
 
-@app.get("/", response_class=HTMLResponse)
-async def home(request: Request):
-    return templates.TemplateResponse(
-        request=request,
-        name="index.html",
-        context={}
-    )
-
-
 @app.post("/api/travel", response_model=TravelResponse)
-async def travel_planner(request_data: TravelRequest):
+async def travel_planner(
+    request_data: TravelRequest, 
+    current_user: dict = Depends(get_current_user)
+):
     try:
+        user_id = current_user["id"]
         user_message = request_data.message.strip()
+        thread_id = request_data.thread_id
 
-        if not user_message:
-            return JSONResponse(
-                status_code=400,
-                content={
-                    "success": False,
-                    "error": "Message cannot be empty."
-                }
-            )
+        with _conn.cursor() as cur:
+            if thread_id:
+                # Verify the thread belongs to the user
+                cur.execute(
+                    "SELECT user_id::text FROM travel_threads WHERE thread_id = %s",
+                    (thread_id,)
+                )
+                existing = cur.fetchone()
+
+                if not existing:
+                    raise HTTPException(
+                        status_code=status.HTTP_404_NOT_FOUND,
+                        detail="Thread not found"
+                    )
+
+                if existing["user_id"] != user_id:
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail="Unauthorized to access this thread"
+                    )
+            else:
+                # Create a brand-new thread and bind it to this user in Postgres
+                thread_id = str(uuid.uuid4())
+                title = user_message[:100] if user_message else "New Travel Thread"
+                cur.execute(
+                    """
+                    INSERT INTO user_threads (thread_id, user_id, title)
+                    VALUES (%s, %s, %s)
+                    """,
+                    (thread_id, user_id, title),
+                )
 
         result = run_travel_agent(
             user_input=user_message,
@@ -89,6 +114,8 @@ async def travel_planner(request_data: TravelRequest):
             }
         )
 
+    except HTTPException:
+        raise
     except Exception as e:
         print("ERROR:", e)
         traceback.print_exc()
@@ -100,6 +127,20 @@ async def travel_planner(request_data: TravelRequest):
                 "error": str(e)
             }
         )
+
+@app.get("/api/threads")
+def list_user_threads(current_user: dict = Depends(get_current_user)):
+    with _conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT thread_id, title, created_at
+            FROM user_threads
+            WHERE user_id = %s
+            ORDER BY created_at DESC
+            """,
+            (current_user["id"],),
+        )
+        return {"threads": cur.fetchall()}
 
 
 

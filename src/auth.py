@@ -7,7 +7,7 @@ from google.oauth2 import id_token
 from google.auth.transport import requests as google_requests
 from pwdlib import PasswordHash
 
-from .db import _conn
+from db import _conn
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -25,7 +25,7 @@ class GoogleAuthRequest(BaseModel):
 
 
 class SignupRequest(BaseModel):
-    name: str = Field(min_length=1, max_length=100)
+    name: str | None = None
     email: EmailStr
     password: str = Field(min_length=6, max_length=128)
 

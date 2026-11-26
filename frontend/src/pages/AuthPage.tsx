@@ -4,14 +4,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { GoogleLogin, type CredentialResponse } from "@react-oauth/google";
-import {
-  Loader2,
-  Plane,
-  ArrowLeft,
-  Eye,
-  EyeOff,
-  AlertCircle,
-} from "lucide-react";
+import { Loader2, ArrowLeft, Eye, EyeOff, AlertCircle } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
 import { Button } from "@/components/ui/button";
@@ -30,15 +23,15 @@ import {
 const createAuthSchema = (isSignUp: boolean) =>
   z
     .object({
-      full_name: z.string().trim().optional(),
+      name: z.string().optional(),
       email: z.email("Please enter a valid email address").trim(),
       password: z.string().min(4, "Password must be at least 4 characters"),
     })
     .refine(
-      (data) => !isSignUp || (data.full_name && data.full_name.length >= 2),
+      (data) => !isSignUp || (data.name && data.name.length >= 3),
       {
-        path: ["full_name"],
-        message: "Full name must be at least 2 characters",
+        path: ["name"],
+        message: "Full name must be at least 3 characters",
       },
     )
     .refine((data) => !isSignUp || data.password.length >= 4, {
@@ -83,7 +76,7 @@ function AuthPage() {
   } = useForm<AuthFormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
-      full_name: "",
+      name: "",
       email: "",
       password: "",
     },
@@ -122,7 +115,7 @@ function AuthPage() {
     setServerError(null);
     try {
       if (isSignUp) {
-        await signupWithEmail(values.email.toLowerCase(), values.password);
+        await signupWithEmail(values.name ?? "", values.email.toLowerCase(), values.password);
       } else {
         await loginWithEmail(values.email.toLowerCase(), values.password);
       }
@@ -135,36 +128,33 @@ function AuthPage() {
   };
 
   return (
-    <div className="relative flex min-h-screen flex-col items-center justify-center bg-[#07111f] px-4 py-12 text-white">
-      {/* Ambient Radial Orbs */}
-      <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute top-[10%] left-[10%] h-[280px] w-[280px] rounded-full bg-blue-600/35 blur-[80px]" />
-        <div className="absolute right-[10%] bottom-[15%] h-[260px] w-[260px] rounded-full bg-purple-600/35 blur-[80px]" />
-      </div>
-
+    <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4 py-12 text-foreground">
       {/* Back to Landing Link */}
       <div className="mb-6 w-full max-w-md">
         <Link
           to="/"
-          className="inline-flex items-center gap-2 text-sm text-slate-400 transition hover:text-white"
+          className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" />
           Back to Home
         </Link>
       </div>
 
-      <Card className="w-full max-w-md border-slate-800 bg-slate-900/80 text-white shadow-2xl backdrop-blur-xl">
+      <Card className="w-full max-w-md rounded-3xl border-2 border-foreground bg-card text-card-foreground shadow-sm">
         <CardHeader className="space-y-2 text-center">
-          <div className="mx-auto mb-1 flex h-11 w-11 items-center justify-center rounded-2xl bg-linear-to-br from-blue-600 to-violet-600 shadow-lg shadow-blue-600/30">
-            <Plane className="h-5 w-5 text-white" />
-          </div>
-          <CardTitle className="text-2xl font-bold tracking-tight">
-            {isSignUp ? "Create your TripMate account" : "Welcome back"}
+          <Link
+            to="/"
+            className="mx-auto font-serif text-3xl font-bold italic tracking-tight text-foreground"
+          >
+            PathWeaver
+          </Link>
+          <CardTitle className="text-xl font-bold tracking-tight">
+            {isSignUp ? "Create your account" : "Welcome back"}
           </CardTitle>
-          <CardDescription className="text-slate-400">
+          <CardDescription className="font-serif text-sm text-muted-foreground">
             {isSignUp
-              ? "Sign up to start planning multi-agent AI itineraries"
-              : "Sign in to access your AI travel planner & saved trips"}
+              ? "Sign up to start planning custom travel itineraries"
+              : "Sign in to access your saved paths & travel plans"}
           </CardDescription>
         </CardHeader>
 
@@ -182,7 +172,7 @@ function AuthPage() {
               onError={() =>
                 setServerError("Google OAuth popup closed or failed.")
               }
-              theme="filled_black"
+              theme="outline"
               shape="pill"
               size="large"
               width="360"
@@ -193,10 +183,10 @@ function AuthPage() {
           {/* Divider */}
           <div className="relative">
             <div className="absolute inset-0 flex items-center">
-              <span className="w-full border-t border-slate-800" />
+              <span className="w-full border-t border-foreground/15" />
             </div>
-            <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-slate-900 px-3 text-slate-500">
+            <div className="relative flex justify-center text-xs uppercase tracking-wider">
+              <span className="bg-card px-3 text-muted-foreground">
                 Or continue with email
               </span>
             </div>
@@ -206,9 +196,9 @@ function AuthPage() {
           {serverError && (
             <div
               role="alert"
-              className="flex items-start gap-2.5 rounded-xl border border-red-500/35 bg-red-500/15 px-4 py-3 text-sm text-red-200"
+              className="flex items-start gap-2.5 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
             >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{serverError}</span>
             </div>
           )}
@@ -221,7 +211,7 @@ function AuthPage() {
           >
             {isSignUp && (
               <div className="space-y-1.5">
-                <Label htmlFor="name" className="text-slate-300">
+                <Label htmlFor="name" className="text-foreground">
                   Full Name
                 </Label>
                 <Input
@@ -230,20 +220,20 @@ function AuthPage() {
                   autoComplete="name"
                   placeholder="Nehal Adil"
                   disabled={isBusy}
-                  aria-invalid={!!errors.full_name}
-                  className="border-slate-800 bg-slate-950/70 text-white placeholder:text-slate-500 focus-visible:ring-blue-500"
-                  {...register("full_name")}
+                  aria-invalid={!!errors.name}
+                  className="rounded-xl border-foreground/20 bg-background text-foreground placeholder:text-muted-foreground focus-visible:ring-foreground"
+                  {...register("name")}
                 />
-                {errors.full_name && (
-                  <p className="text-xs text-red-400">
-                    {errors.full_name.message}
+                {errors.name && (
+                  <p className="text-xs text-destructive">
+                    {errors.name.message}
                   </p>
                 )}
               </div>
             )}
 
             <div className="space-y-1.5">
-              <Label htmlFor="email" className="text-slate-300">
+              <Label htmlFor="email" className="text-foreground">
                 Email
               </Label>
               <Input
@@ -253,16 +243,18 @@ function AuthPage() {
                 placeholder="you@example.com"
                 disabled={isBusy}
                 aria-invalid={!!errors.email}
-                className="border-slate-800 bg-slate-950/70 text-white placeholder:text-slate-500 focus-visible:ring-blue-500"
+                className="rounded-xl border-foreground/20 bg-background text-foreground placeholder:text-muted-foreground focus-visible:ring-foreground"
                 {...register("email")}
               />
               {errors.email && (
-                <p className="text-xs text-red-400">{errors.email.message}</p>
+                <p className="text-xs text-destructive">
+                  {errors.email.message}
+                </p>
               )}
             </div>
 
-            <div className="space-y-1 5">
-              <Label htmlFor="password" className="text-slate-300">
+            <div className="space-y-1.5">
+              <Label htmlFor="password" className="text-foreground">
                 Password
               </Label>
               <div className="relative">
@@ -273,7 +265,7 @@ function AuthPage() {
                   placeholder="••••••••"
                   disabled={isBusy}
                   aria-invalid={!!errors.password}
-                  className="border-slate-800 bg-slate-950/70 pr-10 text-white placeholder:text-slate-500 focus-visible:ring-blue-500"
+                  className="rounded-xl border-foreground/20 bg-background pr-10 text-foreground placeholder:text-muted-foreground focus-visible:ring-foreground"
                   {...register("password")}
                 />
                 <button
@@ -281,7 +273,7 @@ function AuthPage() {
                   onClick={() => setShowPassword((prev) => !prev)}
                   disabled={isBusy}
                   aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="absolute top-1/2 right-3 -translate-y-1/2 text-slate-400 transition hover:text-slate-200"
+                  className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
                 >
                   {showPassword ? (
                     <EyeOff className="h-4 w-4" />
@@ -291,29 +283,31 @@ function AuthPage() {
                 </button>
               </div>
               {errors.password && (
-                <p className="text-xs text-red-400">
+                <p className="text-xs text-destructive">
                   {errors.password.message}
                 </p>
               )}
             </div>
+
             <Button
               type="submit"
               disabled={isBusy}
-              className="w-full cursor-pointer rounded-xl bg-linear-to-r from-blue-600 to-violet-600 py-5 font-semibold text-white shadow-lg shadow-blue-600/25 hover:opacity-95 disabled:opacity-60"
+              className="w-full cursor-pointer rounded-full bg-foreground py-5 font-semibold text-background shadow-sm transition-opacity hover:opacity-90 disabled:opacity-60"
             >
               {isBusy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {isSignUp ? "Create Account" : "Sign In"}
             </Button>
           </form>
         </CardContent>
-        <CardFooter className="justify-center border-t border-slate-800/80 pt-5">
-          <p className="text-sm text-slate-400">
+
+        <CardFooter className="justify-center border-t border-foreground/10 pt-5">
+          <p className="text-sm text-muted-foreground">
             {isSignUp ? "Already have an account?" : "Don't have an account?"}{" "}
             <button
               type="button"
               onClick={handleModeToggle}
               disabled={isBusy}
-              className="cursor-pointer font-semibold text-blue-400 hover:text-blue-300 hover:underline disabled:opacity-50"
+              className="cursor-pointer font-semibold text-foreground underline-offset-4 hover:underline disabled:opacity-50"
             >
               {isSignUp ? "Sign in" : "Sign up"}
             </button>

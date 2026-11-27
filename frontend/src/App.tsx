@@ -2,8 +2,7 @@ import { GoogleOAuthProvider } from "@react-oauth/google";
 import { AuthProvider } from "./context/AuthContext";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { ProtectedRoute, PublicOnlyRoute } from "./components/ProtectedRoute";
-import { AuthPage, Landing, NotFound } from "./pages";
-import Chat from "./pages/Chat";
+import { AuthPage, Chat, Landing, Layout, NotFound } from "./pages";
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || "";
 
@@ -13,20 +12,19 @@ function App() {
       <AuthProvider>
         <BrowserRouter>
           <Routes>
-            {/* Public Landing Page */}
-            <Route path="/" element={<Landing />} />
+            <Route element={<Layout />}>
+              {/* Public Landing Page */}
+              <Route path="/" element={<Landing />} />
+
+              {/* Protected Chat Workspace */}
+              <Route element={<ProtectedRoute />}>
+                <Route path="/chat" element={<Chat />} />
+              </Route>
+            </Route>
 
             {/* Auth Page (redirects to /chat if already signed in) */}
             <Route element={<PublicOnlyRoute />}>
               <Route path="/auth" element={<AuthPage />} />
-            </Route>
-
-            {/* Protected Chat Workspace */}
-            <Route element={<ProtectedRoute />}>
-              <Route
-                path="/chat"
-                element={<Chat />}
-              />
             </Route>
 
             {/* Catch-all fallback */}

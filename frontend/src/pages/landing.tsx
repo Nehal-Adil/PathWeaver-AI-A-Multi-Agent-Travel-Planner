@@ -52,9 +52,6 @@ function HeroCycler() {
 function Landing() {
   return (
     <div className="min-h-screen bg-background overflow-x-hidden">
-      {/* Navbar */}
-      <Navbar />
-
       <main>
         {/* Hero */}
         <section className="relative min-h-[80vh] flex flex-col items-center justify-center text-center px-5 md:px-20 py-16">

@@ -56,7 +56,7 @@ class TravelResponse(BaseModel):
 
 
 @app.post("/api/travel", response_model=TravelResponse)
-async def travel_planner(
+def travel_planner(
     request_data: TravelRequest, 
     current_user: dict = Depends(get_current_user)
 ):
@@ -69,23 +69,21 @@ async def travel_planner(
             if thread_id:
                 # Verify the thread belongs to the user
                 cur.execute(
-                    "SELECT user_id::text FROM travel_threads WHERE thread_id = %s",
+                    "SELECT user_id::text FROM user_threads WHERE thread_id = %s",
                     (thread_id,)
                 )
                 existing = cur.fetchone()
 
-                if not existing:
-                    raise HTTPException(
-                        status_code=status.HTTP_404_NOT_FOUND,
-                        detail="Thread not found"
-                    )
-
-                if existing["user_id"] != user_id:
+                if existing and existing["user_id"] != user_id:
                     raise HTTPException(
                         status_code=status.HTTP_403_FORBIDDEN,
                         detail="Unauthorized to access this thread"
                     )
-            else:
+
+                if not existing:                           
+                    thread_id = None   
+
+            if not thread_id:
                 # Create a brand-new thread and bind it to this user in Postgres
                 thread_id = str(uuid.uuid4())
                 title = user_message[:100] if user_message else "New Travel Thread"
@@ -105,8 +103,11 @@ async def travel_planner(
         return JSONResponse(
             content={
                 "success": True,
-                "thread_id": result["thread_id"],
+                "thread_id": thread_id,
                 "answer": result["answer"],
+                "assumptions": result.get("assumptions", []),
+                "warnings": result.get("warnings", []),
+                "trip": result.get("trip", []),
                 "flight_results": result["flight_results"],
                 "hotel_results": result["hotel_results"],
                 "itinerary": result["itinerary"],

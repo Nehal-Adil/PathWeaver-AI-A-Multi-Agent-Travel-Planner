@@ -21,8 +21,6 @@ from langchain_core.messages import (
 
 from langchain_groq import ChatGroq
 from langchain_nvidia_ai_endpoints import ChatNVIDIA
-# from tools.tavily_tool import tavily_search
-# from tools.flight_search_tool import search_flights
 
 from langchain.agents import create_agent
 import traceback
@@ -82,7 +80,7 @@ class TravelState(TypedDict, total=False):
     human_feedback: str
     final_response: str
 
-    llm_calls = int
+    llm_calls: int
 
 class FlightQueryParams(BaseModel):
     origin: str = Field(description="3-letter IATA departure airport code, e.g., BLR, DEL, JFK")
@@ -162,6 +160,10 @@ async def intake_node(state: TravelState):
         req.nights = 4
     return {"trip": req.model_dump(), "assumptions": assumptions}
 
+# =============================================
+# Flight Agent
+# =============================================
+
 FLIGHT_AGENT_PROMPT = """You are a flight search specialist for a travel planning system.
 You have these tools: search_airports, search_cheapest_dates, search_flights.
 
@@ -191,27 +193,31 @@ async def get_flight_agent():
     global flight_react_agent
 
     if flight_react_agent is None:
-        await mcp_client.initialize_mcp()
+        ignav_tools = await mcp_client.get_server_tools("ignav")
 
         flight_react_agent = create_agent(
             llm,
-            list(mcp_client.flight_tools.values()),
-            system_prompt=FLIGHT_AGENT_PROMPT
+            ignav_tools,
+            system_prompt=FLIGHT_AGENT_PROMPT,
         )
     return flight_react_agent
 
-async def run_flight_agent(query: str):
+async def run_flight_agent(query: str) -> str:
     agent = await get_flight_agent()
     result = await agent.ainvoke(
-        {"messages": [HumanMessage(content=f"Today is {date.today().isoformat()}. {query}")]}
+        {
+            "messages": [
+                HumanMessage(content=f"Today is {date.today().isoformat()}. {query}")
+            ]
+        }
     )
 
-    # Debug: see what the agent decided to call
     for m in result["messages"]:
         if getattr(m, "tool_calls", None):
-            print("TOOL CALLS:", [(c["name"], c["args"]) for c in m.tool_calls])
+            print("IGNAV TOOL CALLS:", [(c["name"], c["args"]) for c in m.tool_calls])
 
     return result["messages"][-1].content
+
 
 def flight_agent(state: TravelState):
     print("\nInvoking flight_agent with user query:", state["user_query"])
@@ -226,60 +232,6 @@ def flight_agent(state: TravelState):
         "flight_results": flight_data,
         "messages": [AIMessage(content="Flight recommendations generated.")],
         "llm_calls": state.get("llm_calls", 0) + 1,
-    }
-
-# Flight Agent using MCP tools
-def flight_agent_old(state: TravelState):
-    print("\nInvoking flight_agent with user query:", state["user_query"])
-
-    query = state["user_query"]
-
-    try:
-        extractor = llm.with_structured_output(FlightQueryParams)
-        params = extractor.invoke(
-            f"Extract flight search parameters from this query (current date is 2026-11-16): {query}"
-        )
-
-        search_args = {
-            "origin": params.origin,
-            "destination": params.destination,
-            "departure_date": params.departure_date,
-        }
-        if params.return_date:
-            search_args["return_date"] = params.return_date
-
-        print("\nSEARCH ARGS:", search_args)
-
-        # 3. Call fli's search_flights tool via your MCP helper
-        flights = asyncio.run(
-            ignav_mcp_search("search_flights", search_args)
-        )
-
-        print("\nFLIGHTS:", flights)
-
-        # 4. Pass the live flight results into your prompt
-        prompt = FLIGHT_AGENT_PROMPT.format(
-            query=query,
-            flight_data=str(flights)[:4000]
-        )
-
-        response = llm.invoke([
-            SystemMessage(content="You are an expert travel flight planner."),
-            HumanMessage(content=prompt)
-        ])
-
-        flight_data = response.content
-
-    except Exception as e:
-        print("Error in flight_agent:", e)
-        flight_data = "Flight information could not be retrieved."
-
-    return {
-        "flight_results": flight_data,
-        "messages": [
-            AIMessage(content="Flight recommendations generated.")
-        ],
-        "llm_calls": state.get("llm_calls", 0) + 1
     }
 
 # =============================================
@@ -323,6 +275,52 @@ def weather_agent(state: TravelState):
     }
 
 
+# =========================
+# Budget Agent
+# =========================
+def budget_agent(state: TravelState):
+    prompt = f"""
+Analyze whether this trip is realistic for the user's budget.
+
+User Query:
+{state['user_query']}
+
+Trip Constraints:
+{state.get('trip_constraints', {})}
+
+Flight Results:
+{state.get('flight_results', '')}
+
+Hotel Results:
+{state.get('hotel_results', '')}
+
+Weather Results:
+{state.get('weather_results', '')}
+
+Return:
+1. Estimated cost categories
+2. Budget risk areas
+3. Money-saving suggestions
+4. Overall feasibility
+
+If exact live prices are unavailable, clearly label estimates as approximate.
+"""
+
+    response = llm.invoke(
+        [
+            SystemMessage(content="You are a practical travel budget analyst."),
+            HumanMessage(content=prompt),
+        ]
+    )
+
+    return {
+        "budget_results": response.content,
+        "messages": [AIMessage(content="Budget assessment generated.")],
+        "llm_calls": state.get("llm_calls", 0) + 1,
+    }
+
+
+
 # =============================================
 # Itinerary Agent
 # =============================================
@@ -342,6 +340,9 @@ def itinerary_agent(state: TravelState):
 
     Weather Results:
     {state['weather_results']}
+
+    Budget Results:
+    {state.get('budget_results', '')}
 
     Make the itinerary practical, budget-aware, and easy to follow.
     """
